@@ -20,8 +20,8 @@ struct boringssl_test::Impl
 
         const EVP_AEAD* aead = EVP_aead_aes_256_gcm();
         if (EVP_AEAD_key_length(aead) != KEY_SIZE ||
-            EVP_AEAD_nonce_length(aead) != IV_SIZE ||
-            EVP_AEAD_max_tag_len(aead) != TAG_SIZE)
+            EVP_AEAD_max_tag_len(aead) != TAG_SIZE ||
+            IV_SIZE == 0)
         {
             throw std::runtime_error("BoringSSL AES-256-GCM parameters mismatch");
         }

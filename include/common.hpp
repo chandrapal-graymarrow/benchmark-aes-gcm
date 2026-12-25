@@ -7,9 +7,9 @@
 #include <x86intrin.h>
 
 constexpr int32_t KEY_SIZE      = 32;
-constexpr int32_t IV_SIZE       = 12;
+constexpr int32_t IV_SIZE       = 16;
 constexpr int32_t TAG_SIZE      = 16;
-constexpr int32_t STATIC_IV_LEN = 4;
+constexpr int32_t STATIC_IV_LEN = 8;
 constexpr int32_t AAD_LEN       = 12;
 
 

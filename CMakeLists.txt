@@ -15,6 +15,8 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -march=native -mtune=native -DNDEBUG" CACHE STR
 
 set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(BUILD_PERF OFF CACHE BOOL "" FORCE)
+set(SAFE_PARAM OFF CACHE BOOL "" FORCE)
+set(SAFE_DATA OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 add_subdirectory(submodules/isa-l_crypto)
 
