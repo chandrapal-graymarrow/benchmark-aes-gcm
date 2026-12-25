@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <print>
 #include <fstream>
+#include <unordered_map>
 
 Key generate_key()
 {
@@ -123,7 +124,7 @@ int main(int argc, char* argv[])
 
         std::ranges::sort(test_results, {}, &std::pair<std::string, uint64_t>::second);
 
-        std::println("\nResults (fastest to slowest):");
+        std::println("\nRun {}/{} (fastest to slowest):", repeat_index + 1, repeat_count);
         for (size_t i = 0; i < test_results.size(); ++i)
         {
             std::println("{}. {}: {} {}", i + 1, test_results[i].first, test_results[i].second, perf_unit);
@@ -141,6 +142,78 @@ int main(int argc, char* argv[])
         }
 
         repeated_test_results.emplace_back(test_results);
+    }
+
+    if (!repeated_test_results.empty())
+    {
+        struct CombinedStats
+        {
+            std::string name;
+            uint64_t min_time = 0;
+            uint64_t max_time = 0;
+            double avg_time = 0.0;
+            double median_time = 0.0;
+        };
+
+        std::unordered_map<std::string, std::vector<uint64_t>> samples_by_name;
+        for (const auto& run : repeated_test_results)
+        {
+            for (const auto& [name, time] : run)
+            {
+                samples_by_name[name].push_back(time);
+            }
+        }
+
+        std::vector<CombinedStats> combined;
+        combined.reserve(samples_by_name.size());
+        for (auto& [name, samples] : samples_by_name)
+        {
+            std::ranges::sort(samples);
+            double sum = 0.0;
+            for (uint64_t t : samples)
+            {
+                sum += static_cast<double>(t);
+            }
+            const size_t n = samples.size();
+            const double median = (n % 2 == 1)
+                ? static_cast<double>(samples[n / 2])
+                : (static_cast<double>(samples[n / 2 - 1]) + static_cast<double>(samples[n / 2])) / 2.0;
+
+            combined.push_back(CombinedStats{
+                .name = name,
+                .min_time = samples.front(),
+                .max_time = samples.back(),
+                .avg_time = sum / static_cast<double>(n),
+                .median_time = median,
+            });
+        }
+
+        std::ranges::sort(combined, {}, &CombinedStats::median_time);
+
+        std::println("\n=== Combined Results over {} runs (sorted by median, {}) ===", repeated_test_results.size(), perf_unit);
+        std::println("{:<4} {:<15} {:>12} {:>12} {:>12} {:>12} {:>10}",
+            "#", "Library", "Median", "Avg", "Min", "Max", "vs Best");
+        std::println("{:-<83}", "");
+
+        const double best_median = combined.front().median_time;
+        for (size_t i = 0; i < combined.size(); ++i)
+        {
+            const auto& s = combined[i];
+            const double ratio = (best_median > 0.0) ? (s.median_time / best_median) : 0.0;
+            std::println("{:<4} {:<15} {:>12.1f} {:>12.1f} {:>12} {:>12} {:>9.2f}x",
+                i + 1, s.name, s.median_time, s.avg_time, s.min_time, s.max_time, ratio);
+        }
+
+        const auto& fastest = combined.front();
+        const auto& slowest = combined.back();
+        if (fastest.median_time > 0.0 && slowest.median_time > 0.0)
+        {
+            const double diff = slowest.median_time - fastest.median_time;
+            const double pct_faster = (diff / slowest.median_time) * 100.0;
+            const double pct_slower = (diff / fastest.median_time) * 100.0;
+            std::println("\nBy median: {} is {:.2f}% faster than {} ({} is {:.2f}% slower)",
+                fastest.name, pct_faster, slowest.name, slowest.name, pct_slower);
+        }
     }
     
     return 0;
