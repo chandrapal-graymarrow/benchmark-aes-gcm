@@ -82,9 +82,59 @@ target_link_options(boringssl_wrapper PRIVATE
 set_property(TARGET boringssl_wrapper APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/boringssl_wrapper.map")
 
+include(ProcessorCount)
+ProcessorCount(OPENSSL_BUILD_JOBS)
+if(OPENSSL_BUILD_JOBS EQUAL 0)
+    set(OPENSSL_BUILD_JOBS 4)
+endif()
+
+# Build OpenSSL from submodule instead of using the OS-supplied libcrypto.so.
+set(OPENSSL_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/openssl-build")
+set(OPENSSL_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/openssl-install")
+set(OPENSSL_CRYPTO_LIB "${OPENSSL_INSTALL_DIR}/lib/libcrypto.a")
+set(OPENSSL_INCLUDE_DIR "${OPENSSL_INSTALL_DIR}/include")
+file(MAKE_DIRECTORY "${OPENSSL_INCLUDE_DIR}")
+
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(OPENSSL_MODE_FLAGS "--release")
+    set(OPENSSL_OPT_FLAGS "-O3" "-march=native" "-mtune=native" "-DNDEBUG")
+else()
+    set(OPENSSL_MODE_FLAGS "--debug")
+    set(OPENSSL_OPT_FLAGS "-O0" "-g")
+endif()
+
+ExternalProject_Add(openssl_ext
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/submodules/openssl"
+    BINARY_DIR "${OPENSSL_BUILD_DIR}"
+    CONFIGURE_COMMAND
+        ${CMAKE_COMMAND} -E env "CC=${CMAKE_C_COMPILER}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/submodules/openssl/Configure"
+        "--prefix=${OPENSSL_INSTALL_DIR}"
+        "--libdir=lib"
+        no-shared
+        no-tests
+        no-docs
+        no-apps
+        no-module
+        no-zlib
+        ${OPENSSL_MODE_FLAGS}
+        ${OPENSSL_OPT_FLAGS}
+    BUILD_COMMAND make -j${OPENSSL_BUILD_JOBS} build_sw
+    INSTALL_COMMAND make install_dev
+    BUILD_BYPRODUCTS "${OPENSSL_CRYPTO_LIB}"
+)
+
+add_library(openssl_crypto STATIC IMPORTED)
+set_target_properties(openssl_crypto PROPERTIES
+    IMPORTED_LOCATION "${OPENSSL_CRYPTO_LIB}"
+    INTERFACE_INCLUDE_DIRECTORIES "${OPENSSL_INCLUDE_DIR}"
+    INTERFACE_LINK_LIBRARIES "${CMAKE_DL_LIBS};Threads::Threads"
+)
+add_dependencies(openssl_crypto openssl_ext)
+
 add_executable(${PROJECT_NAME} src/main.cpp)
+add_dependencies(${PROJECT_NAME} openssl_ext)
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 
-find_package(OpenSSL REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE OpenSSL::Crypto isal_crypto awslc_wrapper boringssl_wrapper)
+target_link_libraries(${PROJECT_NAME} PRIVATE openssl_crypto isal_crypto awslc_wrapper boringssl_wrapper)
