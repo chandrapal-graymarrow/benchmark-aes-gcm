@@ -1,0 +1,6 @@
+{
+  global:
+    *aws_lc_test*;
+  local:
+    *;
+};

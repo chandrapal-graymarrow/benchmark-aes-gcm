@@ -1,3 +1,6 @@
 [submodule "submodules/isa-l_crypto"]
 	path = submodules/isa-l_crypto
 	url = https://github.com/intel/isa-l_crypto
+[submodule "submodules/aws-lc"]
+	path = submodules/aws-lc
+	url = https://github.com/aws/aws-lc.git
