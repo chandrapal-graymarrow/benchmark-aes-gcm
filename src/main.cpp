@@ -1,6 +1,7 @@
 #include "openssl_test.hpp"
 #include "isal_crypto_test.hpp"
 #include "aws_lc_test.hpp"
+#include "boringssl_test.hpp"
 
 #include <algorithm>
 #include <print>
@@ -103,7 +104,7 @@ int main(int argc, char* argv[])
     const auto additional_Key = generate_additional_Key();
     const auto iv = generate_iv();
     
-    constexpr uint32_t TEST_CASE_COUNT = 3;
+    constexpr uint32_t TEST_CASE_COUNT = 4;
     std::vector<std::array<std::pair<std::string, uint64_t>, TEST_CASE_COUNT>> repeated_test_results;
     repeated_test_results.reserve(repeat_count);
  
@@ -113,10 +114,12 @@ int main(int argc, char* argv[])
             std::pair{"Openssl", 0}, 
             std::pair{"ISA-L Crypto", 0},
             std::pair{"AWS-LC", 0},
+            std::pair{"BoringSSL", 0},
         };
         encrypt_data_test<openssl_test>(test_results[0].first, texts, key, additional_Key, iv, test_results[0].second);
         encrypt_data_test<isal_crypto_test>(test_results[1].first, texts, key, additional_Key, iv, test_results[1].second);
         encrypt_data_test<aws_lc_test>(test_results[2].first, texts, key, additional_Key, iv, test_results[2].second);
+        encrypt_data_test<boringssl_test>(test_results[3].first, texts, key, additional_Key, iv, test_results[3].second);
 
         std::ranges::sort(test_results, {}, &std::pair<std::string, uint64_t>::second);
 

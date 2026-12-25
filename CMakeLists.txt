@@ -30,9 +30,51 @@ target_link_options(awslc_wrapper PRIVATE
 set_property(TARGET awslc_wrapper APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/cmake/awslc_wrapper.map")
 
+include(ExternalProject)
+find_package(Threads REQUIRED)
+
+# Build BoringSSL out-of-tree via ExternalProject so its `crypto` target does
+# not collide with AWS-LC's `crypto` target in the same CMake project.
+set(BORINGSSL_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/boringssl-build")
+set(BORINGSSL_CRYPTO_LIB "${BORINGSSL_BUILD_DIR}/libcrypto.a")
+ExternalProject_Add(boringssl_ext
+    SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/submodules/boringssl"
+    BINARY_DIR "${BORINGSSL_BUILD_DIR}"
+    CMAKE_ARGS
+        -DBUILD_SHARED_LIBS=OFF
+        -DBUILD_TESTING=OFF
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+        -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+    BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target crypto --parallel
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS "${BORINGSSL_CRYPTO_LIB}"
+)
+
+add_library(boringssl_crypto STATIC IMPORTED)
+set_target_properties(boringssl_crypto PROPERTIES
+    IMPORTED_LOCATION "${BORINGSSL_CRYPTO_LIB}"
+    INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/submodules/boringssl/include"
+)
+add_dependencies(boringssl_crypto boringssl_ext)
+
+# Isolate BoringSSL in a shared wrapper library with hidden libcrypto symbols so
+# it does not collide with system OpenSSL::Crypto or AWS-LC at link/runtime.
+add_library(boringssl_wrapper SHARED src/boringssl_test.cpp)
+add_dependencies(boringssl_wrapper boringssl_ext)
+target_include_directories(boringssl_wrapper PUBLIC include)
+target_link_libraries(boringssl_wrapper PRIVATE boringssl_crypto Threads::Threads)
+target_link_options(boringssl_wrapper PRIVATE
+    "-Wl,--exclude-libs,ALL"
+    "-Wl,-Bsymbolic"
+    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/boringssl_wrapper.map")
+set_property(TARGET boringssl_wrapper APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/boringssl_wrapper.map")
+
 add_executable(${PROJECT_NAME} src/main.cpp)
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 
 find_package(OpenSSL REQUIRED)
-target_link_libraries(${PROJECT_NAME} PRIVATE OpenSSL::Crypto isal_crypto awslc_wrapper)
+target_link_libraries(${PROJECT_NAME} PRIVATE OpenSSL::Crypto isal_crypto awslc_wrapper boringssl_wrapper)

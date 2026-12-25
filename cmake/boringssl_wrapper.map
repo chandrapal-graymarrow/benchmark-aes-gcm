@@ -1,0 +1,6 @@
+{
+  global:
+    *boringssl_test*;
+  local:
+    *;
+};

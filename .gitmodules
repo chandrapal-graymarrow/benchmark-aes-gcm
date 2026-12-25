@@ -4,3 +4,6 @@
 [submodule "submodules/aws-lc"]
 	path = submodules/aws-lc
 	url = https://github.com/aws/aws-lc.git
+[submodule "submodules/boringssl"]
+	path = submodules/boringssl
+	url = https://github.com/google/boringssl.git
