@@ -1,0 +1,1 @@
+./build/benchmark-aes data.txt 10
